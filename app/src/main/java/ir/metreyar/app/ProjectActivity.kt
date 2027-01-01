@@ -72,6 +72,7 @@ class ProjectActivity : Activity() {
         val rows=p!!.optJSONArray("items") ?: JSONArray()
         page(p!!.optString("name"),"ریز‌متره پروژه - "+rows.length()+" ردیف")
         body.addView(btn("＋ ثبت ردیف متره") { addRow(id) })
+        body.addView(btn("جدول مصالح و محاسبه مصرف") { startActivity(Intent(this, MaterialsActivity::class.java).putExtra("project_id",id).putExtra("project_name",p!!.optString("name"))) })
         body.addView(btn("خروجی گزارش PDF") { exportReport(id) })
         val sums=linkedMapOf<String,Double>()
         for(i in 0 until rows.length()) {
