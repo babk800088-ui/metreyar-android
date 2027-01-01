@@ -195,6 +195,10 @@ class ProjectActivity : Activity() {
             val unit=m.optString("unit")
             lines.add((j+1).toString()+". "+m.optString("name"))
             lines.add("مقدار پایه: "+df.format(base)+" "+unit+" | پرت: "+df.format(waste)+"٪ | مقدار نهایی: "+df.format(total)+" "+unit)
+            if(m.has("source_name")) {
+                lines.add("مبنای متره: "+m.optString("source_name")+" | مقدار متره: "+df.format(m.optDouble("source_qty"))+" "+m.optString("source_unit"))
+                lines.add("ضریب مصرف ثبت‌شده: "+df.format(m.optDouble("coefficient")))
+            }
         }
         lines.add("----------------------------------------")
         lines.add("این گزارش بر اساس اطلاعات ثبت‌شده توسط کاربر تهیه شده و نیازمند کنترل با نقشه‌ها و مشخصات فنی پروژه است.")
