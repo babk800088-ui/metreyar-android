@@ -43,7 +43,7 @@ class ProjectActivity : Activity() {
     }
     private fun showProjects() {
         page("مدیریت پروژه‌ها","پروژه‌ها و ردیف‌های متره به‌صورت آفلاین ذخیره می‌شوند.")
-        body.addView(btn("＋ ایجاد پروژه جدید") { createProject() })
+        body.addView(btn("＋ ثبت پروژه جدید") { createProject() })
         val a=data()
         if(a.length()==0) body.addView(txt("هنوز پروژه‌ای ثبت نشده است.",15f,Color.DKGRAY))
         for(i in 0 until a.length()) {
@@ -59,7 +59,7 @@ class ProjectActivity : Activity() {
     private fun createProject() {
         val field=EditText(this).apply { hint="نام پروژه" }
         android.app.AlertDialog.Builder(this).setTitle("پروژه جدید").setView(field)
-            .setPositiveButton("ایجاد") { _,_ ->
+            .setPositiveButton("ثبت پروژه") { _,_ ->
                 val name=field.text.toString().trim()
                 if(name.isNotEmpty()) { val a=data(); a.put(JSONObject().put("id",System.currentTimeMillis().toString()).put("name",name).put("items",JSONArray())); save(a); showProjects() }
                 else Toast.makeText(this,"نام پروژه را وارد کنید.",Toast.LENGTH_SHORT).show()
@@ -71,7 +71,7 @@ class ProjectActivity : Activity() {
         if(p==null) { showProjects(); return }
         val rows=p!!.optJSONArray("items") ?: JSONArray()
         page(p!!.optString("name"),"ریز‌متره پروژه - "+rows.length()+" ردیف")
-        body.addView(btn("＋ افزودن ردیف متره") { addRow(id) })
+        body.addView(btn("＋ ثبت ردیف متره") { addRow(id) })
         body.addView(btn("خروجی گزارش PDF") { exportReport(id) })
         val sums=linkedMapOf<String,Double>()
         for(i in 0 until rows.length()) {
@@ -100,7 +100,7 @@ class ProjectActivity : Activity() {
         val unit=Spinner(this).apply { adapter=ArrayAdapter(this@ProjectActivity,android.R.layout.simple_spinner_dropdown_item,listOf("مترمکعب","مترمربع","متر","کیلوگرم","تن","عدد","دستگاه")) }
         panel.addView(name); panel.addView(qty); panel.addView(unit)
         android.app.AlertDialog.Builder(this).setTitle("افزودن ردیف متره").setView(panel)
-            .setPositiveButton("ذخیره") { _,_ ->
+            .setPositiveButton("ثبت ردیف") { _,_ ->
                 try {
                     val title=name.text.toString().trim(); val amount=parse(qty.text.toString())
                     require(title.isNotEmpty()) { "شرح آیتم را وارد کنید." }; require(amount>0) { "مقدار باید بزرگ‌تر از صفر باشد." }
