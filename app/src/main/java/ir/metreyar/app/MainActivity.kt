@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         calculator("محاسبه حجم بتن", "حجم = طول × عرض × ضخامت یا ارتفاع",
             listOf("طول (متر)", "عرض (متر)", "ضخامت / ارتفاع (متر)"),
             "محاسبه حجم") { v ->
+            require(v.all { it > 0 }) { "ابعاد بتن باید بزرگ‌تر از صفر باشند." }
             val volume = v[0] * v[1] * v[2]
             "حجم خالص بتن: ${df.format(volume)} مترمکعب\nبا ۵٪ پرت پیشنهادی: ${df.format(volume * 1.05)} مترمکعب"
         }
@@ -98,6 +99,7 @@ class MainActivity : Activity() {
         calculator("حجم استوانه / چاه", "حجم = π × (قطر ÷ ۲)² × عمق",
             listOf("قطر (متر)", "عمق / ارتفاع (متر)"),
             "محاسبه حجم") { v ->
+            require(v[0] > 0 && v[1] > 0) { "قطر و عمق باید بزرگ‌تر از صفر باشند." }
             val volume = PI * (v[0] / 2) * (v[0] / 2) * v[1]
             "حجم: ${df.format(volume)} مترمکعب\nبا ۵٪ پرت پیشنهادی: ${df.format(volume * 1.05)} مترمکعب"
         }
@@ -106,6 +108,7 @@ class MainActivity : Activity() {
     private fun showExcavation() {
         calculator("حجم خاک‌برداری", "حجم هندسی = طول × عرض × عمق",
             listOf("طول (متر)", "عرض (متر)", "عمق متوسط (متر)"), "محاسبه حجم") { v ->
+            require(v.all { it > 0 }) { "طول، عرض و عمق باید بزرگ‌تر از صفر باشند." }
             val volume = v[0] * v[1] * v[2]
             "حجم هندسی خاک‌برداری: ${df.format(volume)} مترمکعب\nحجم با ۱۰٪ اضافه پیشنهادی برای برآورد اولیه: ${df.format(volume * 1.10)} مترمکعب\nتورم خاک و شیب جداره‌ها باید جداگانه محاسبه شود."
         }
@@ -114,6 +117,7 @@ class MainActivity : Activity() {
     private fun showPlaster() {
         calculator("سطح اندود و گچ‌کاری", "مساحت خالص = طول × ارتفاع − مجموع مساحت بازشوها",
             listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "مجموع مساحت در و پنجره (مترمربع)"), "محاسبه مساحت") { v ->
+            require(v[0] > 0 && v[1] > 0 && v[2] >= 0) { "ابعاد دیوار باید مثبت و مساحت بازشوها نمی‌تواند منفی باشد." }
             val gross = v[0] * v[1]
             val net = gross - v[2]
             require(net >= 0) { "مساحت بازشوها نمی‌تواند از مساحت کل دیوار بیشتر باشد." }
@@ -124,6 +128,7 @@ class MainActivity : Activity() {
     private fun showMasonry() {
         calculator("حجم دیوارچینی", "حجم خالص = طول × ارتفاع × ضخامت − حجم بازشوها",
             listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "ضخامت دیوار (متر)", "حجم بازشوها (مترمکعب)"), "محاسبه حجم") { v ->
+            require(v[0] > 0 && v[1] > 0 && v[2] > 0 && v[3] >= 0) { "ابعاد دیوار باید مثبت و حجم بازشوها نمی‌تواند منفی باشد." }
             val gross = v[0] * v[1] * v[2]
             val net = gross - v[3]
             require(net >= 0) { "حجم بازشوها نمی‌تواند از حجم کل دیوار بیشتر باشد." }
@@ -195,7 +200,7 @@ class MainActivity : Activity() {
             .replace('۵','5').replace('۶','6').replace('۷','7').replace('۸','8').replace('۹','9')
             .replace('٫','.').replace(',','.')
         val value = normalized.toDoubleOrNull() ?: throw IllegalArgumentException("لطفاً همه مقادیر را به‌درستی وارد کنید.")
-        if (!value.isFinite() || value <= 0) throw IllegalArgumentException("مقادیر باید بزرگ‌تر از صفر باشند.")
+        if (!value.isFinite() || value < 0) throw IllegalArgumentException("مقادیر نمی‌توانند منفی باشند.")
         return value
     }
 
