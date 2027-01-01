@@ -1,5 +1,8 @@
 package ir.metreyar.app
 import android.app.Activity
+import android.content.Intent
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
@@ -14,6 +17,8 @@ class ProjectActivity : Activity() {
     private val teal=Color.rgb(0,137,123)
     private val df=DecimalFormat("#,##0.###")
     private lateinit var body: LinearLayout
+    private var pendingReport: String = ""
+    private val createPdfRequest = 701
     override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); window.statusBarColor=navy; showProjects() }
     private fun data():JSONArray {
         val raw=getSharedPreferences("metreyar_data",MODE_PRIVATE).getString("projects","[]") ?: "[]"
@@ -67,6 +72,7 @@ class ProjectActivity : Activity() {
         val rows=p!!.optJSONArray("items") ?: JSONArray()
         page(p!!.optString("name"),"ریز‌متره پروژه - "+rows.length()+" ردیف")
         body.addView(btn("＋ افزودن ردیف متره") { addRow(id) })
+        body.addView(btn("خروجی گزارش PDF") { exportReport(id) })
         val sums=linkedMapOf<String,Double>()
         for(i in 0 until rows.length()) {
             val r=rows.getJSONObject(i); val unit=r.optString("unit")
@@ -74,6 +80,7 @@ class ProjectActivity : Activity() {
             val card=LinearLayout(this).apply { orientation=1; setPadding(12,10,12,10); setBackgroundColor(Color.WHITE) }
             card.addView(txt(r.optString("name"),16f,navy,true))
             card.addView(txt(df.format(r.optDouble("qty"))+" "+unit,14f,Color.DKGRAY))
+            card.addView(btn("ویرایش ردیف") { editRow(id,i) })
             card.addView(btn("حذف این ردیف") { removeRow(id,i) })
             body.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=9 })
         }
@@ -106,6 +113,129 @@ class ProjectActivity : Activity() {
                 } catch(e:Exception) { Toast.makeText(this,e.message ?: "اطلاعات نامعتبر است.",Toast.LENGTH_LONG).show() }
             }.setNegativeButton("انصراف",null).show()
     }
+
+    private fun editRow(id:String,index:Int) {
+        val a=data()
+        var old:JSONObject?=null
+        for(i in 0 until a.length()) {
+            val p=a.getJSONObject(i)
+            if(p.optString("id")==id) old=p.optJSONArray("items")?.optJSONObject(index)
+        }
+        val item=old ?: return
+        val panel=LinearLayout(this).apply { orientation=1; setPadding(18,8,18,0) }
+        val name=EditText(this).apply { hint="شرح آیتم"; setText(item.optString("name")) }
+        val qty=EditText(this).apply {
+            hint="مقدار"; setText(item.optDouble("qty").toString())
+            inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val units=listOf("مترمکعب","مترمربع","متر","کیلوگرم","تن","عدد","دستگاه")
+        val unit=Spinner(this).apply {
+            adapter=ArrayAdapter(this@ProjectActivity,android.R.layout.simple_spinner_dropdown_item,units)
+            setSelection(units.indexOf(item.optString("unit")).coerceAtLeast(0))
+        }
+        panel.addView(name); panel.addView(qty); panel.addView(unit)
+        android.app.AlertDialog.Builder(this).setTitle("ویرایش ردیف متره").setView(panel)
+            .setPositiveButton("ذخیره تغییرات") { _,_ ->
+                try {
+                    val title=name.text.toString().trim()
+                    val amount=parse(qty.text.toString())
+                    require(title.isNotEmpty()) { "شرح آیتم را وارد کنید." }
+                    require(amount>0) { "مقدار باید بزرگ‌تر از صفر باشد." }
+                    val fresh=data()
+                    for(i in 0 until fresh.length()) {
+                        val p=fresh.getJSONObject(i)
+                        if(p.optString("id")==id) {
+                            val rows=p.optJSONArray("items") ?: JSONArray()
+                            rows.put(index,JSONObject().put("name",title).put("qty",amount).put("unit",unit.selectedItem.toString()))
+                            p.put("items",rows)
+                        }
+                    }
+                    save(fresh); showProject(id)
+                } catch(e:Exception) {
+                    Toast.makeText(this,e.message ?: "اطلاعات نامعتبر است.",Toast.LENGTH_LONG).show()
+                }
+            }.setNegativeButton("انصراف",null).show()
+    }
+
+    private fun exportReport(id:String) {
+        val all=data()
+        var project:JSONObject?=null
+        for(i in 0 until all.length()) if(all.getJSONObject(i).optString("id")==id) project=all.getJSONObject(i)
+        val p=project ?: return
+        val rows=p.optJSONArray("items") ?: JSONArray()
+        val totals=linkedMapOf<String,Double>()
+        val lines=mutableListOf<String>()
+        lines.add("گزارش ریزمتره پروژه")
+        lines.add("نام پروژه: "+p.optString("name"))
+        lines.add("تاریخ تهیه: "+java.text.SimpleDateFormat("yyyy/MM/dd - HH:mm",java.util.Locale.getDefault()).format(java.util.Date()))
+        lines.add("تعداد ردیف‌ها: "+rows.length())
+        lines.add("----------------------------------------")
+        for(i in 0 until rows.length()) {
+            val r=rows.getJSONObject(i)
+            val unit=r.optString("unit")
+            val qty=r.optDouble("qty")
+            totals[unit]=(totals[unit] ?: 0.0)+qty
+            lines.add((i+1).toString()+". "+r.optString("name"))
+            lines.add("مقدار: "+df.format(qty)+" "+unit)
+            lines.add("")
+        }
+        lines.add("جمع مقادیر به تفکیک واحد")
+        totals.forEach { (unit,total) -> lines.add(df.format(total)+" "+unit) }
+        lines.add("----------------------------------------")
+        lines.add("این گزارش بر اساس اطلاعات ثبت‌شده توسط کاربر تهیه شده و نیازمند کنترل با نقشه‌ها و مشخصات فنی پروژه است.")
+        pendingReport=lines.joinToString("\n")
+        val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type="application/pdf"
+            putExtra(Intent.EXTRA_TITLE,"metre-report.pdf")
+        }
+        startActivityForResult(intent,createPdfRequest)
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,dataIntent:Intent?) {
+        super.onActivityResult(requestCode,resultCode,dataIntent)
+        if(requestCode==createPdfRequest && resultCode==Activity.RESULT_OK) {
+            val uri=dataIntent?.data ?: return
+            try {
+                writePdf(uri,pendingReport)
+                Toast.makeText(this,"گزارش PDF ذخیره شد.",Toast.LENGTH_LONG).show()
+            } catch(e:Exception) {
+                Toast.makeText(this,"ذخیره گزارش ناموفق بود: "+(e.message ?: ""),Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun writePdf(uri:Uri,report:String) {
+        val pdf=PdfDocument()
+        val lines=report.split("\n")
+        val perPage=32
+        var pageNo=1
+        for(start in lines.indices step perPage) {
+            val page=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create())
+            val textView=TextView(this).apply {
+                text=lines.drop(start).take(perPage).joinToString("\n")
+                textSize=12f
+                setTextColor(Color.BLACK)
+                gravity=Gravity.RIGHT
+                textDirection=android.view.View.TEXT_DIRECTION_RTL
+                setPadding(24,24,24,24)
+                measure(android.view.View.MeasureSpec.makeMeasureSpec(547,android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(794,android.view.View.MeasureSpec.AT_MOST))
+                layout(0,0,547,measuredHeight)
+            }
+            page.canvas.save()
+            page.canvas.translate(24f,24f)
+            textView.draw(page.canvas)
+            page.canvas.restore()
+            pdf.finishPage(page)
+            pageNo++
+        }
+        contentResolver.openOutputStream(uri)?.use { pdf.writeTo(it) }
+            ?: throw IllegalStateException("فایل مقصد باز نشد.")
+        pdf.close()
+    }
+
     private fun removeRow(id:String,index:Int) {
         val a=data()
         for(i in 0 until a.length()) { val p=a.getJSONObject(i); if(p.optString("id")==id) {
