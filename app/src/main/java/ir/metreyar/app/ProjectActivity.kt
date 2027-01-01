@@ -182,6 +182,20 @@ class ProjectActivity : Activity() {
         }
         lines.add("جمع مقادیر به تفکیک واحد")
         totals.forEach { (unit,total) -> lines.add(df.format(total)+" "+unit) }
+        val materialRaw=getSharedPreferences("metreyar_materials",MODE_PRIVATE).getString("project_"+id,"[]") ?: "[]"
+        val materialRows=try { JSONArray(materialRaw) } catch (_:Exception) { JSONArray() }
+        lines.add("")
+        lines.add("جدول مصالح و برآورد مصرف")
+        if(materialRows.length()==0) lines.add("مصالحی برای این پروژه ثبت نشده است.")
+        for(j in 0 until materialRows.length()) {
+            val m=materialRows.getJSONObject(j)
+            val base=m.optDouble("base")
+            val waste=m.optDouble("waste")
+            val total=base*(1.0+waste/100.0)
+            val unit=m.optString("unit")
+            lines.add((j+1).toString()+". "+m.optString("name"))
+            lines.add("مقدار پایه: "+df.format(base)+" "+unit+" | پرت: "+df.format(waste)+"٪ | مقدار نهایی: "+df.format(total)+" "+unit)
+        }
         lines.add("----------------------------------------")
         lines.add("این گزارش بر اساس اطلاعات ثبت‌شده توسط کاربر تهیه شده و نیازمند کنترل با نقشه‌ها و مشخصات فنی پروژه است.")
         pendingReport=lines.joinToString("\n")
@@ -249,7 +263,9 @@ class ProjectActivity : Activity() {
     private fun removeProject(id:String) {
         val old=data(); val next=JSONArray()
         for(i in 0 until old.length()) if(old.getJSONObject(i).optString("id")!=id) next.put(old.getJSONObject(i))
-        save(next); showProjects()
+        save(next)
+        getSharedPreferences("metreyar_materials",MODE_PRIVATE).edit().remove("project_"+id).apply()
+        showProjects()
     }
     private fun parse(raw:String):Double {
         val s=raw.trim().replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3').replace('۴','4')
