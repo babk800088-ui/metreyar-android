@@ -48,6 +48,9 @@ class MainActivity : Activity() {
         content.addView(card("محاسبه حجم بتن", "حجم دال، فونداسیون، تیر و ستون", "ورود طول، عرض و ضخامت / ارتفاع") { showConcrete() })
         content.addView(card("وزن میلگرد", "محاسبه وزن تقریبی میلگرد بر اساس قطر و طول", "فرمول استاندارد وزن واحد طول") { showRebar() })
         content.addView(card("حجم استوانه و چاه", "محاسبه حجم مقاطع دایره‌ای", "بر اساس قطر و عمق") { showCylinder() })
+        content.addView(card("حجم خاک‌برداری", "محاسبه حجم گود یا ترانشه مستطیلی", "طول × عرض × عمق") { showExcavation() })
+        content.addView(card("سطح اندود و گچ‌کاری", "محاسبه مساحت سطوح دیوار", "طول × ارتفاع − بازشوها") { showPlaster() })
+        content.addView(card("حجم دیوارچینی", "برآورد حجم هندسی دیوار", "طول × ارتفاع × ضخامت − بازشوها") { showMasonry() })
         content.addView(card("راهنمای ضرایب", "فرض‌ها و فرمول‌های استفاده‌شده در محاسبات", "مقادیر تقریبی؛ کنترل با نقشه و مشخصات پروژه الزامی است") { showGuide() })
         content.addView(text("محاسبات در همین گوشی انجام می‌شوند و برای استفاده از ابزارها اینترنت لازم نیست.", 13f, muted).apply { setPadding(4, dp(18), 4, 4) })
         setContentView(root)
@@ -98,6 +101,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showExcavation() {
+        calculator("حجم خاک‌برداری", "حجم هندسی = طول × عرض × عمق",
+            listOf("طول (متر)", "عرض (متر)", "عمق متوسط (متر)"), "محاسبه حجم") { v ->
+            val volume = v[0] * v[1] * v[2]
+            "حجم هندسی خاک‌برداری: ${df.format(volume)} مترمکعب\nحجم با ۱۰٪ اضافه پیشنهادی برای برآورد اولیه: ${df.format(volume * 1.10)} مترمکعب\nتورم خاک و شیب جداره‌ها باید جداگانه محاسبه شود."
+        }
+    }
+
+    private fun showPlaster() {
+        calculator("سطح اندود و گچ‌کاری", "مساحت خالص = طول × ارتفاع − مجموع مساحت بازشوها",
+            listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "مجموع مساحت در و پنجره (مترمربع)"), "محاسبه مساحت") { v ->
+            val gross = v[0] * v[1]
+            val net = gross - v[2]
+            require(net >= 0) { "مساحت بازشوها نمی‌تواند از مساحت کل دیوار بیشتر باشد." }
+            "مساحت ناخالص: ${df.format(gross)} مترمربع\nمساحت خالص قابل اندود: ${df.format(net)} مترمربع"
+        }
+    }
+
+    private fun showMasonry() {
+        calculator("حجم دیوارچینی", "حجم خالص = طول × ارتفاع × ضخامت − حجم بازشوها",
+            listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "ضخامت دیوار (متر)", "حجم بازشوها (مترمکعب)"), "محاسبه حجم") { v ->
+            val gross = v[0] * v[1] * v[2]
+            val net = gross - v[3]
+            require(net >= 0) { "حجم بازشوها نمی‌تواند از حجم کل دیوار بیشتر باشد." }
+            "حجم ناخالص دیوار: ${df.format(gross)} مترمکعب\nحجم خالص دیوارچینی: ${df.format(net)} مترمکعب"
+        }
+    }
     private fun calculator(title: String, formula: String, labels: List<String>, button: String, calculate: (List<Double>) -> String) {
         val root = base(title, formula)
         val fields = labels.map { label ->
