@@ -73,7 +73,8 @@ class MaterialsActivity : Activity() {
     private fun showMaterials() {
         val rows = materials()
         page("مقادیر مصرف مصالح را بر اساس نقشه، مشخصات فنی یا دستورالعمل معتبر وارد کنید.")
-        body.addView(button("＋ افزودن مصالح") { editMaterial(-1) })
+        body.addView(button("＋ افزودن مصالح دستی") { editMaterial(-1) })
+        body.addView(button("محاسبه مصرف از ردیف متره") { calculateFromTakeoff() })
         body.addView(label("مبنای محاسبه: مقدار پایه × (۱ + درصد پرت ÷ ۱۰۰)", 14f, navy, true)
             .apply { setPadding(2,8,2,12) })
         if (rows.length() == 0) {
@@ -94,11 +95,105 @@ class MaterialsActivity : Activity() {
             card.addView(label("پرت: " + df.format(waste) + "٪  |  مقدار پرت: " + df.format(wasteQty) + " " + unitName,13f,Color.DKGRAY))
             card.addView(label("مقدار نهایی موردنیاز: " + df.format(total) + " " + unitName,15f,teal,true)
                 .apply { setPadding(0,6,0,8) })
+            if (item.has("source_name")) {
+                card.addView(label("مبنای متره: " + item.optString("source_name") + " | ضریب مصرف: " + df.format(item.optDouble("coefficient")),12f,Color.DKGRAY))
+            }
             card.addView(button("ویرایش مصالح") { editMaterial(i) })
             card.addView(button("حذف مصالح") { confirmDelete(i) })
             body.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 10 })
         }
         body.addView(button("بازگشت به پروژه") { finish() })
+    }
+
+    private fun calculateFromTakeoff() {
+        val projectsRaw = getSharedPreferences("metreyar_data", MODE_PRIVATE)
+            .getString("projects", "[]") ?: "[]"
+        val projects = try { JSONArray(projectsRaw) } catch (_: Exception) { JSONArray() }
+        var selectedProject: JSONObject? = null
+        for (i in 0 until projects.length()) {
+            val p = projects.getJSONObject(i)
+            if (p.optString("id") == projectId) selectedProject = p
+        }
+        val takeoffs = selectedProject?.optJSONArray("items") ?: JSONArray()
+        if (takeoffs.length() == 0) {
+            Toast.makeText(this, "ابتدا در همین پروژه حداقل یک ردیف متره ثبت کن.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val descriptions = ArrayList<String>()
+        for (i in 0 until takeoffs.length()) {
+            val row = takeoffs.getJSONObject(i)
+            descriptions.add(row.optString("name") + " — " +
+                df.format(row.optDouble("qty")) + " " + row.optString("unit"))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = 1
+            setPadding(18, 8, 18, 0)
+        }
+        val source = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MaterialsActivity,
+                android.R.layout.simple_spinner_dropdown_item, descriptions)
+        }
+        val materialName = EditText(this).apply { hint = "نام مصالح؛ مثال: سیمان" }
+        val coefficient = EditText(this).apply {
+            hint = "ضریب مصرف به ازای یک واحد متره"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val waste = EditText(this).apply {
+            hint = "درصد پرت"
+            setText("0")
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val units = listOf("کیلوگرم","تن","کیسه","مترمکعب","مترمربع","متر","عدد","شاخه","لیتر")
+        val unit = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MaterialsActivity,
+                android.R.layout.simple_spinner_dropdown_item, units)
+        }
+        panel.addView(label("ردیف متره مبنا", 13f, navy, true))
+        panel.addView(source)
+        panel.addView(materialName)
+        panel.addView(label("مثال: اگر هر مترمکعب بتن به ۳۵۰ کیلوگرم سیمان نیاز دارد، ضریب را ۳۵۰ وارد کن.", 12f, Color.DKGRAY))
+        panel.addView(coefficient)
+        panel.addView(label("واحد ضریب باید با واحد مصالح انتخابی یکسان باشد.", 12f, Color.DKGRAY))
+        panel.addView(unit)
+        panel.addView(waste)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("محاسبه مصرف مصالح از متره")
+            .setMessage("مقدار متره × ضریب مصرف = مقدار پایه مصالح؛ سپس درصد پرت اعمال می‌شود.")
+            .setView(panel)
+            .setPositiveButton("محاسبه و ثبت") { _, _ ->
+                try {
+                    val rowIndex = source.selectedItemPosition
+                    require(rowIndex in 0 until takeoffs.length()) { "ردیف متره را انتخاب کن." }
+                    val title = materialName.text.toString().trim()
+                    require(title.isNotEmpty()) { "نام مصالح را وارد کن." }
+                    val factor = parse(coefficient.text.toString())
+                    require(factor > 0.0) { "ضریب مصرف باید بیشتر از صفر باشد." }
+                    val wastePercent = parse(waste.text.toString())
+                    require(wastePercent in 0.0..100.0) { "درصد پرت باید بین صفر تا ۱۰۰ باشد." }
+                    val takeoff = takeoffs.getJSONObject(rowIndex)
+                    val takeoffQty = takeoff.optDouble("qty")
+                    val baseQty = takeoffQty * factor
+                    require(baseQty.isFinite() && baseQty > 0.0) { "حاصل محاسبه معتبر نیست." }
+                    val record = JSONObject()
+                        .put("name", title)
+                        .put("base", baseQty)
+                        .put("unit", unit.selectedItem.toString())
+                        .put("waste", wastePercent)
+                        .put("source_name", takeoff.optString("name"))
+                        .put("source_qty", takeoffQty)
+                        .put("source_unit", takeoff.optString("unit"))
+                        .put("coefficient", factor)
+                    val current = materials()
+                    current.put(record)
+                    save(current)
+                    showMaterials()
+                    Toast.makeText(this, "مصرف مصالح محاسبه و ثبت شد.", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: "اطلاعات واردشده معتبر نیست.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("انصراف", null)
+            .show()
     }
 
     private fun editMaterial(index: Int) {
