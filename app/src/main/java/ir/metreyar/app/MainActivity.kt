@@ -1,6 +1,7 @@
 package ir.metreyar.app
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -45,6 +46,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         val root = base("متره‌یار حرفه‌ای", "ابزار محاسبات و برآورد ساختمان • نسخه ۱")
+        content.addView(card("مدیریت پروژه و ریزمتره", "ثبت پروژه، افزودن ردیف متره و مشاهده جمع مقادیر", "ذخیره آفلاین روی گوشی") { startActivity(Intent(this, ProjectActivity::class.java)) })
         content.addView(card("محاسبه حجم بتن", "حجم دال، فونداسیون، تیر و ستون", "ورود طول، عرض و ضخامت / ارتفاع") { showConcrete() })
         content.addView(card("وزن میلگرد", "محاسبه وزن تقریبی میلگرد بر اساس قطر و طول", "فرمول استاندارد وزن واحد طول") { showRebar() })
         content.addView(card("حجم استوانه و چاه", "محاسبه حجم مقاطع دایره‌ای", "بر اساس قطر و عمق") { showCylinder() })
