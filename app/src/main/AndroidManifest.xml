@@ -4,6 +4,7 @@
         android:label="متره‌یار حرفه‌ای"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".MaterialsActivity" android:exported="false" />
         <activity android:name=".ProjectActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
