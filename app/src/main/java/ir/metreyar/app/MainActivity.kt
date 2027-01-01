@@ -54,6 +54,7 @@ class MainActivity : Activity() {
         content.addView(card("سطح اندود و گچ‌کاری", "محاسبه مساحت سطوح دیوار", "طول × ارتفاع − بازشوها") { showPlaster() })
         content.addView(card("حجم دیوارچینی", "برآورد حجم هندسی دیوار", "طول × ارتفاع × ضخامت − بازشوها") { showMasonry() })
         content.addView(card("راهنمای ضرایب", "فرض‌ها و فرمول‌های استفاده‌شده در محاسبات", "مقادیر تقریبی؛ کنترل با نقشه و مشخصات پروژه الزامی است") { showGuide() })
+        content.addView(card("تنظیم ضرایب برآورد", "درصد پرت بتن و اضافه خاک‌برداری را متناسب با پروژه تنظیم کنید", "ذخیره تنظیمات روی همین گوشی") { showFactors() })
         content.addView(text("محاسبات در همین گوشی انجام می‌شوند و برای استفاده از ابزارها اینترنت لازم نیست.", 13f, muted).apply { setPadding(4, dp(18), 4, 4) })
         setContentView(root)
     }
@@ -172,6 +173,56 @@ class MainActivity : Activity() {
         }
         content.addView(calc, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(14) })
         content.addView(result)
+        content.addView(backButton())
+        setContentView(root)
+    }
+
+    private fun concreteWaste() = getSharedPreferences("metreyar_settings", MODE_PRIVATE).getFloat("concrete_waste", 5f).toDouble()
+    private fun cylinderWaste() = getSharedPreferences("metreyar_settings", MODE_PRIVATE).getFloat("cylinder_waste", 5f).toDouble()
+    private fun excavationExtra() = getSharedPreferences("metreyar_settings", MODE_PRIVATE).getFloat("excavation_extra", 10f).toDouble()
+
+    private fun showFactors() {
+        val root = base("تنظیم ضرایب برآورد", "ضرایب فقط برای برآورد اولیه‌اند؛ مقادیر را با شرایط واقعی کارگاه تطبیق دهید.")
+        fun field(label: String, value: Double): EditText {
+            content.addView(text(label, 14f, ink, true).apply { setPadding(0, dp(8), 0, dp(5)) })
+            return EditText(this).apply {
+                setText(value.toString())
+                hint = "درصد"
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setSingleLine(true)
+                textSize = 16f
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setBackgroundColor(Color.WHITE)
+                content.addView(this, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(12) })
+            }
+        }
+        val concrete = field("درصد پرت بتن (پیش‌فرض ۵٪)", concreteWaste())
+        val cylinder = field("درصد اضافه حجم استوانه / چاه (پیش‌فرض ۵٪)", cylinderWaste())
+        val excavation = field("درصد اضافه برآورد خاک‌برداری (پیش‌فرض ۱۰٪)", excavationExtra())
+        content.addView(text("این درصدها قیمت یا مقدار قطعی اجرا نیستند. تورم خاک، شیب جداره، روش حمل و شرایط بتن‌ریزی باید جداگانه بررسی شوند.", 13f, muted).apply { setPadding(0, dp(8), 0, dp(12)) })
+        content.addView(Button(this).apply {
+            text = "ذخیره ضرایب"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(teal)
+            setOnClickListener {
+                try {
+                    fun read(e: EditText): Float {
+                        val n = parseNumber(e.text.toString())
+                        require(n in 0.0..100.0) { "درصد باید بین صفر تا ۱۰۰ باشد." }
+                        return n.toFloat()
+                    }
+                    getSharedPreferences("metreyar_settings", MODE_PRIVATE).edit()
+                        .putFloat("concrete_waste", read(concrete))
+                        .putFloat("cylinder_waste", read(cylinder))
+                        .putFloat("excavation_extra", read(excavation))
+                        .apply()
+                    Toast.makeText(this@MainActivity, "ضرایب ذخیره شدند.", Toast.LENGTH_SHORT).show()
+                    showHome()
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, e.message ?: "درصدها را بررسی کنید.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(12) })
         content.addView(backButton())
         setContentView(root)
     }
