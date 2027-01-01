@@ -33,7 +33,7 @@ jobs:
           test -s app/metreyar-release.jks
       - name: Build signed release APK
         env:
-          KEYSTORE_PATH: app/metreyar-release.jks
+          KEYSTORE_PATH: metreyar-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
